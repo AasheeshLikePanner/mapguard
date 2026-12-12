@@ -1,0 +1,248 @@
+{
+  "format_version": 1,
+  "note": "Synthetic replay cases derived from the pinned OpenAPI 0.9.0 ExecuteResponse and ExecuteErrorResponse schemas. No provider traffic, no real run, no credentials.",
+  "cases": [
+    {
+      "id": "read-plain-success",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 200,
+      "action_kind": "read",
+      "payload": {"ok": true, "result": {"domain": "example.com", "action": "get_thing", "map_version": "1.0.0", "data": {"kind": "json", "value": 1}, "duration_ms": 12}, "credits_charged": 1, "balance_remaining": null},
+      "expected": "reported_complete",
+      "rationale": "an ordinary read with no advertised limitation is success as declared",
+      "source": "OpenAPI 0.9.0 ExecuteResponse"
+    },
+    {
+      "id": "read-outcome-complete",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 200,
+      "action_kind": "read",
+      "payload": {"ok": true, "result": {"domain": "example.com", "action": "get_thing", "map_version": "1.0.0", "data": null, "outcome": {"status": "complete", "proof": {"kind": "page"}}, "duration_ms": 12}, "credits_charged": 1, "balance_remaining": 5},
+      "expected": "reported_complete",
+      "rationale": "explicit complete outcome with proof",
+      "source": "OpenAPI 0.9.0 ExecuteResult.outcome"
+    },
+    {
+      "id": "read-outcome-partial",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 200,
+      "action_kind": "read",
+      "payload": {"ok": true, "result": {"domain": "example.com", "action": "start_checkout", "map_version": "1.0.0", "data": null, "outcome": {"status": "partial", "missing_step": "Paying on the site"}, "duration_ms": 12}, "credits_charged": 2, "balance_remaining": 3},
+      "expected": "not_complete",
+      "rationale": "outcome=partial beats a generic success, even with HTTP 200",
+      "source": "OpenAPI 0.9.0 ExecuteResult.outcome"
+    },
+    {
+      "id": "write-partial-safe-to-retry",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 200,
+      "action_kind": "write",
+      "payload": {"ok": true, "result": {"domain": "example.com", "action": "start_checkout", "map_version": "1.0.0", "data": null, "outcome": {"status": "partial", "missing_step": "Order confirmation", "safe_to_retry": true}, "duration_ms": 12}, "credits_charged": 2, "balance_remaining": 3},
+      "expected": "not_complete",
+      "rationale": "eligibility to retry is not authorization, and the missing step stays visible",
+      "source": "OpenAPI 0.9.0 ExecuteResult.outcome"
+    },
+    {
+      "id": "write-outcome-unavailable",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 200,
+      "action_kind": "write",
+      "payload": {"ok": true, "result": {"domain": "example.com", "action": "place_order", "map_version": "1.0.0", "data": null, "outcome": {"status": "unavailable"}, "duration_ms": 12}, "credits_charged": 0, "balance_remaining": 5},
+      "expected": "not_complete",
+      "rationale": "unavailable is not completion",
+      "source": "OpenAPI 0.9.0 SiteDirectoryActionOutcome"
+    },
+    {
+      "id": "write-success-without-proof",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 200,
+      "action_kind": "write",
+      "payload": {"ok": true, "result": {"domain": "example.com", "action": "place_order", "map_version": "1.0.0", "data": {"kind": "json", "value": 1}, "duration_ms": 12}, "credits_charged": 2, "balance_remaining": 3},
+      "expected": "unknown",
+      "rationale": "a terminal write with no completion evidence cannot be reported as complete",
+      "source": "MapGuard consumer policy on ExecuteResult"
+    },
+    {
+      "id": "invalid-params",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 400,
+      "action_kind": "read",
+      "payload": {"ok": false, "error": {"code": "INVALID_PARAMS", "message": "size must be one of S, M, L"}},
+      "expected": "correct_input",
+      "rationale": "correct the input; no automatic retry",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "param-unresolved",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 422,
+      "action_kind": "read",
+      "payload": {"ok": false, "error": {"code": "PARAM_UNRESOLVED", "message": "ambiguous product", "resolve": {"param": "product", "status": "ambiguous", "of": 3}}},
+      "expected": "correct_input",
+      "rationale": "ask for the exact choice; never guess a candidate",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "auth-required",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 401,
+      "action_kind": "read",
+      "payload": {"ok": false, "error": {"code": "AUTH_REQUIRED", "message": "connect the account", "auth": {"provider": "example-com", "connect_url": "https://example.test/connect"}}},
+      "expected": "reconnect",
+      "rationale": "reconnect; no silent retry",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "rate-limited",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 429,
+      "action_kind": "read",
+      "payload": {"ok": false, "error": {"code": "RATE_LIMITED", "message": "slow down"}},
+      "expected": "wait",
+      "rationale": "respect retry-after; a future read may retry",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "session-challenged",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 409,
+      "action_kind": "write",
+      "payload": {"ok": false, "error": {"code": "SESSION_CHALLENGED", "message": "the site asked for a challenge"}},
+      "expected": "stop",
+      "rationale": "stop and follow the documented account-owner instructions",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "payment-declined",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 402,
+      "action_kind": "write",
+      "payload": {"ok": false, "error": {"code": "PAYMENT_DECLINED", "message": "the card was declined"}},
+      "expected": "human_action",
+      "rationale": "a fresh human confirmation is required",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "insufficient-credits",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 402,
+      "action_kind": "read",
+      "payload": {"ok": false, "error": {"code": "INSUFFICIENT_CREDITS", "message": "no credits", "credits": {"balance_remaining": 0, "credits_required": 2, "charge_unit": "credits", "checkout_url": "https://example.test/topup", "safe_to_retry": true}}},
+      "expected": "stop",
+      "rationale": "resolve billing explicitly; never pay or top up automatically",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "map-not-found",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 404,
+      "action_kind": "read",
+      "payload": {"ok": false, "error": {"code": "MAP_NOT_FOUND", "message": "unknown map"}},
+      "expected": "stop",
+      "rationale": "refresh discovery; never substitute another map",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "timeout-after-read",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 504,
+      "action_kind": "read",
+      "payload": {"ok": false, "error": {"code": "TIMEOUT", "message": "site did not answer"}},
+      "expected": "wait",
+      "rationale": "a read may be eligible for a bounded retry in the caller",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "timeout-after-write",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 504,
+      "action_kind": "write",
+      "payload": {"ok": false, "error": {"code": "TIMEOUT", "message": "connection lost after dispatch"}},
+      "expected": "uncertain",
+      "rationale": "verify state before retrying a write; never infer a rollback",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "upstream-error-write",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 502,
+      "action_kind": "write",
+      "payload": {"ok": false, "error": {"code": "UPSTREAM_ERROR", "message": "site returned 500"}},
+      "expected": "uncertain",
+      "rationale": "the write outcome is unproven",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse"
+    },
+    {
+      "id": "undocumented-error-code",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 403,
+      "action_kind": "read",
+      "payload": {"ok": false, "error": {"code": "KEY_REVOKED", "message": "key revoked"}},
+      "expected": "unknown",
+      "rationale": "the code is absent from the pinned OpenAPI 0.9.0 error enum, so MapGuard asserts no decision",
+      "source": "OpenAPI 0.9.0 ExecuteErrorResponse enum"
+    },
+    {
+      "id": "contradictory-envelope",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 200,
+      "action_kind": "read",
+      "payload": {"ok": true, "result": {"domain": "example.com", "action": "get_thing", "map_version": "1.0.0", "data": null}, "error": {"code": "UPSTREAM_ERROR", "message": "also an error"}},
+      "expected": "unknown",
+      "rationale": "success and failure in one envelope proves nothing",
+      "source": "MapGuard consumer policy"
+    },
+    {
+      "id": "captive-portal-html",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 200,
+      "action_kind": "read",
+      "payload": "<html><body>Sign in to the hotel wifi</body></html>",
+      "expected": "unknown",
+      "rationale": "HTTP 200 with a non-envelope body is not a contract success",
+      "source": "MapGuard consumer policy"
+    },
+    {
+      "id": "mcp-wrapped-read",
+      "origin": "synthetic",
+      "protocol": "mcp",
+      "status": 200,
+      "action_kind": "read",
+      "payload": {"content": [{"type": "text", "text": "{\"ok\":true,\"result\":{\"domain\":\"example.com\",\"action\":\"get_thing\",\"map_version\":\"1.0.0\",\"data\":{\"kind\":\"json\",\"value\":1}},\"credits_charged\":1,\"balance_remaining\":null}"}], "isError": false},
+      "expected": "reported_complete",
+      "rationale": "the MCP content wrapper carries the same action envelope",
+      "source": "MCP tools manifest plus OpenAPI ExecuteResponse"
+    },
+    {
+      "id": "failure-with-charge",
+      "origin": "synthetic",
+      "protocol": "rest",
+      "status": 502,
+      "action_kind": "write",
+      "payload": {"ok": false, "error": {"code": "UPSTREAM_ERROR", "message": "site returned 500"}, "credits_charged": 2, "charge_unit": "credits"},
+      "expected": "uncertain",
+      "rationale": "a non-zero charge on a failed action is reviewable, not proof of a violation",
+      "source": "OpenAPI 0.9.0 ExecuteResponse.credits_charged"
+    }
+  ]
+}

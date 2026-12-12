@@ -1,0 +1,118 @@
+{
+  "format_version": 1,
+  "origin": "live",
+  "captured_at": "2026-12-12T17:07:16.321690Z",
+  "note": "Real public AgentWeb metadata, captured read-only. No execution endpoints were called. A 404 entry is kept as evidence of the absence shape.",
+  "observations": [
+    {
+      "kind": "sites-list",
+      "source_url": "https://mcp.agentweb.us/api/sites?limit=5",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:01.629445Z",
+      "file": "raw/sites-p1.json",
+      "sha256": "82a23048127e01b558a59c96a571639ab0027eb88500ad7e4f9086c634579f96",
+      "bytes": 14114,
+      "limit": 5
+    },
+    {
+      "kind": "sites-list",
+      "source_url": "https://mcp.agentweb.us/api/sites?limit=5&cursor=MTJrADEyay5jb20A",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:02.723610Z",
+      "file": "raw/sites-p2.json",
+      "sha256": "d9e5b2290466106e1822a33275ab04dccebf3866400214b882fff07d3898ade9",
+      "bytes": 15906,
+      "limit": 5,
+      "cursor": "MTJrADEyay5jb20A"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/asos.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:03.769495Z",
+      "file": "raw/asos.com.json",
+      "sha256": "384fe3e46ce11933851e7bca1d5be373af850edf6a9796d6b6adf18bf672fce8",
+      "bytes": 12619,
+      "map_key": "asos.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1800contacts.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:05.111195Z",
+      "file": "raw/1800contacts.com.json",
+      "sha256": "0243f071e39e1bcd8f2cc17725ac92cdc6b2c1dd1c0ed3270e20775795527019",
+      "bytes": 2071,
+      "map_key": "1800contacts.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1800flowers.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:09.405120Z",
+      "file": "raw/1800flowers.com.json",
+      "sha256": "7f8f1fe55b2d5bd2070f53d6c6504965a4f46571e29673bd75f03f5e8698e847",
+      "bytes": 10917,
+      "map_key": "1800flowers.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1015.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:11.051877Z",
+      "file": "raw/1015.com.json",
+      "sha256": "8cd66036a0d97c9a0f5c5da1a091f907fadf16e880ba15fe43656c709358c28c",
+      "bytes": 1014,
+      "map_key": "1015.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/ikea.com%2Fde%2Fde",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:12.133870Z",
+      "file": "raw/ikea.com_de_de.json",
+      "sha256": "a0810f6adf8179810e57f201cbdefad308c4c63b81da0a250b2593edf903808e",
+      "bytes": 12089,
+      "map_key": "ikea.com/de/de"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/zzz-no-map.invalid",
+      "status": 404,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:13.822859Z",
+      "file": "raw/missing-map-404.json",
+      "sha256": "d2dfdc9511fbeaa0701d1f8730f4989313b062ca1b61a2bd8bed8f4f5d654b5d",
+      "bytes": 21,
+      "map_key": "zzz-no-map.invalid"
+    },
+    {
+      "kind": "openapi",
+      "source_url": "https://www.agentweb.us/openapi.json",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "fetched_at": "2026-12-12T17:07:14.506151Z",
+      "file": "raw/openapi.json",
+      "sha256": "4c370f3fdfb3c3fdf84be4071cf09d996ead74853b0c7e53e337237355d2442f",
+      "bytes": 140367,
+      "etag": "\"1f135a1f88463b294ad75b16db250d73\""
+    },
+    {
+      "kind": "mcp-tools",
+      "source_url": "https://mcp.agentweb.us/.well-known/mcp/tools.json",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T17:07:15.921181Z",
+      "file": "raw/mcp-tools.json",
+      "sha256": "cff82a9ec5eede2d510a4e5b132ab54c38f2affd24523ea998497b4b54b2d267",
+      "bytes": 54578
+    }
+  ]
+}

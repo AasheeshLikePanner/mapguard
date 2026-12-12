@@ -1,0 +1,30 @@
+{
+  "format_version": 1,
+  "origin": "synthetic",
+  "captured_at": "2026-12-12T18:00:00Z",
+  "note": "Synthetic incomplete capture: a transport gap and a single unconfirmed 404.",
+  "observations": [
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/asos.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:00:00Z",
+      "file": "raw/asos.com.json",
+      "sha256": "055254806608ebe613fe76e301bb83bbf0a513eb0ac8717473dfd3d9f4be1698",
+      "bytes": 15234,
+      "map_key": "asos.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1015.com",
+      "status": 404,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:00:01Z",
+      "file": "raw/1015.com.json",
+      "sha256": "fef916c279def93f790d739d8525fc7ffd697a4a492029472c5752bda04a4faf",
+      "bytes": 22,
+      "map_key": "1015.com"
+    }
+  ]
+}

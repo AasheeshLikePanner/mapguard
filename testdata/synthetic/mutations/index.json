@@ -1,0 +1,63 @@
+{
+  "format_version": 1,
+  "origin": "synthetic",
+  "captured_at": "2026-12-12T18:00:00Z",
+  "note": "Synthetic mutation of the real captures in testdata/captured. Not provider data.",
+  "observations": [
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/asos.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:00:00Z",
+      "file": "raw/asos.com.json",
+      "sha256": "198410e62b46ac916f4a8520c4b85c7acba71336b6705febe9e815dc6a2a1e7f",
+      "bytes": 15327,
+      "map_key": "asos.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/ikea.com/de/de",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:00:00Z",
+      "file": "raw/ikea.com_de_de.json",
+      "sha256": "ebe515dd3383bf5296890a9ab4b167d7cb437dfb7b1826da4c43e460440a103a",
+      "bytes": 14453,
+      "map_key": "ikea.com/de/de"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1800contacts.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:00:00Z",
+      "file": "raw/1800contacts.com.json",
+      "sha256": "701b4f8b6474387a03ada635daa1ddc1cda6df60ed4388492a29a5bdddc6cdd1",
+      "bytes": 2412,
+      "map_key": "1800contacts.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1800flowers.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:00:00Z",
+      "file": "raw/1800flowers.com.json",
+      "sha256": "9dc4b677dbf1d7755910b8e5c8732baedb6adb16bd3616fa71103b88d240758f",
+      "bytes": 13634,
+      "map_key": "1800flowers.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1015.com",
+      "status": 200,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:00:00Z",
+      "file": "raw/1015.com.json",
+      "sha256": "674d548a8cd58ea23870dda7613c90a2746bbedcfe9a3e563ec35ba312c5bd12",
+      "bytes": 1252,
+      "map_key": "1015.com"
+    }
+  ]
+}

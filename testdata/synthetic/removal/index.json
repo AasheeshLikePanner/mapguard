@@ -1,0 +1,30 @@
+{
+  "format_version": 1,
+  "origin": "synthetic",
+  "captured_at": "2026-12-12T18:00:00Z",
+  "note": "Synthetic confirmed removal: two 404 observations for one key.",
+  "observations": [
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1015.com",
+      "status": 404,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:00:00Z",
+      "file": "raw/1015-404.json",
+      "sha256": "fef916c279def93f790d739d8525fc7ffd697a4a492029472c5752bda04a4faf",
+      "bytes": 22,
+      "map_key": "1015.com"
+    },
+    {
+      "kind": "map-detail",
+      "source_url": "https://mcp.agentweb.us/api/sites/1015.com",
+      "status": 404,
+      "content_type": "application/json",
+      "fetched_at": "2026-12-12T18:01:05Z",
+      "file": "raw/1015-404.json",
+      "sha256": "fef916c279def93f790d739d8525fc7ffd697a4a492029472c5752bda04a4faf",
+      "bytes": 22,
+      "map_key": "1015.com"
+    }
+  ]
+}

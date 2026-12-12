@@ -1,0 +1,14 @@
+# Local tool state
+.freebuff/
+
+# Build output
+/mapguard
+*.test
+
+# Coverage artifacts
+coverage.out
+coverage.html
+
+# Editor / OS noise
+.DS_Store
+*.swp

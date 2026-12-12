@@ -1,0 +1,37 @@
+{
+  "map_key": "1015.com",
+  "host": "1015.com",
+  "name": "1015",
+  "category": null,
+  "category_label": null,
+  "letter": "#",
+  "region": null,
+  "version": "0.2.0",
+  "action_count": 2,
+  "requires_login": false,
+  "connect_providers": [],
+  "partial": false,
+  "actions": [
+    {
+      "name": "list_events",
+      "kind": "read",
+      "description": "List the upcoming 1015 Folsom calendar with local dates, venue event links and the official ticket seller for each event.",
+      "params": []
+    },
+    {
+      "name": "get_event",
+      "kind": "read",
+      "description": "Read a 1015 Folsom event's date, show time, description and official ticket link. When ticket_provider is seetickets the tickets are sold by Eventim US and eventim_event_id is set (list_events returns it too): pass it as event_id to eventim.us list_eventim_ticket_types for tiers and prices, then to eventim.us add_eventim_tickets_to_cart to reach the guest checkout total. For another provider follow ticket_url.",
+      "params": [
+        {
+          "name": "event_slug",
+          "required": true,
+          "description": "Venue event slug from list_events.",
+          "from": [
+            "list_events.event_slug"
+          ]
+        }
+      ]
+    }
+  ]
+}

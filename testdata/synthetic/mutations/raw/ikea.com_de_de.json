@@ -1,0 +1,260 @@
+{
+  "map_key": "ikea.com/de/de",
+  "host": "ikea.com",
+  "name": "IKEA",
+  "category": "home_lifestyle",
+  "category_label": "Home & lifestyle",
+  "letter": "I",
+  "region": {
+    "path": "/de/de",
+    "label": "DE"
+  },
+  "version": "0.1.0",
+  "action_count": 12,
+  "requires_login": true,
+  "connect_providers": [
+    "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+  ],
+  "partial": false,
+  "actions": [
+    {
+      "name": "list_payment_options",
+      "kind": "write",
+      "description": "Ikea (ikea.com): fetch the available express checkout payment options for an in-progress IKEA Germany (de/de) checkout via POST /payments/iops/v1/de/checkout/express-options. Returns a JSON array of payment options \u2014 each with paymentOptionId, optionCategory, displayRule, displayType, displayCategory (e.g. APPLEPAY / GOOGLEPAY), isPspSessionNeeded, isValid, preSelected and brands[] (name, pspBrandName, gatewayMerchantId, tenderType, supportedCardNetwork, icons, captureMechanism and psp \"ACI\"). This lists methods only; it does NOT charge or place an order. Use when the user asks which payment methods are available for a German IKEA checkout.",
+      "params": [
+        {
+          "name": "checkout_ref_id",
+          "required": true,
+          "description": "The in-progress checkout reference id (uuid), e.g. \"49d8df2e-c4ed-4f66-bd08-8d1a28393868\". Comes from the active checkout session / prepare_checkout step."
+        },
+        {
+          "name": "amount_to_pay",
+          "required": true,
+          "description": "Total amount payable for the checkout as a decimal number, e.g. \"54.98\". Comes from the checkout order total."
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "list_stores_suggested",
+      "kind": "read",
+      "description": "Ikea (ikea.com, DE/de): list suggested detailed IKEA Germany store data via GET /de/de/meta-data/informera/stores-suggested-detailed.json. Returns a JSON array where each store carries name, displayName, lat/lng, address (street, zipCode, city, timezone, stateProvinceCode, displayAddress), homeShoppingUnit, openCloseDates (openingDate), hours (normal/exceptions/restaurant/bistro/cafe/clickncollect/ swedishFoodMarket/smaland/closed, each with day/date + open/close times), cashAndCarry, externalPickupPoint, extras, hideStore, placeId and storePageUrl. Use when the user asks for IKEA Germany store locations, addresses, opening hours or facilities.",
+      "params": [
+        {
+          "name": "cb",
+          "description": "Cache-buster token the site's JS attaches, e.g. \"nwznd36txr\". Any random value works; can be omitted.",
+          "default": "90nir4ow6n"
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "list_stores",
+      "kind": "write",
+      "description": "Ikea (ikea.com): list detailed IKEA Germany store data via GET /de/de/meta-data/informera/stores-detailed.json. Returns a JSON array where each store carries name, displayName, lat/lng, address (street, zipCode, city, timezone, stateProvinceCode, displayAddress), hours (normal weekly hours plus exceptions and closed dates), openCloseDates, storePageUrl, placeId, id, and buClassification (code/name). Use when the user asks for IKEA Germany store locations, addresses, opening hours, or holiday closures. Deliberately mutated from read to write.",
+      "params": [],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "get_delivery_options",
+      "kind": "read",
+      "description": "Ikea (ikea.com, DE/de): check fulfilment / delivery options, prices and lead times for cart item(s) at a German postal code via POST /cart-bff-cf/api/v2/fulfilment on web-api.ikea.com. Returns a JSON object with cart eligibility flags, per-item homeDelivery / clickAndCollect / cashAndCarry availability (available, availableQty, availabilityLevel, salesLocations aisle/bin), plus deliveryPrices, deliveryDates (indicativeLeadTime) and fulfilmentOptions (sgr, current/upsell prices). Use when the user asks about IKEA delivery availability, pickup / click-and-collect options, delivery cost or lead time for a product.",
+      "params": [
+        {
+          "name": "item_no",
+          "required": true,
+          "description": "IKEA article number to check, e.g. \"00263850\". Comes from a product page or search result."
+        },
+        {
+          "name": "postal_code",
+          "required": true,
+          "description": "German delivery postal code, e.g. \"10115\". Supplied by the user."
+        },
+        {
+          "name": "store_id",
+          "required": true,
+          "description": "IKEA store id used for cash-and-carry / click-and-collect availability, e.g. \"421\". Comes from a store listing."
+        },
+        {
+          "name": "cartid",
+          "required": true,
+          "description": "Cart id (UUID) for the in-progress cart, e.g. \"fe30d7df-5777-3e80-8de3-88f28e19f363\". Comes from the cart session that added the item."
+        },
+        {
+          "name": "quantity",
+          "description": "Number of units to check availability for, e.g. \"1\".",
+          "default": "1"
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "get_item_dependencies",
+      "kind": "read",
+      "description": "Ikea (ikea.com, DE/de): look up an item's required/related dependencies via POST /cart-bff-cf/api/v1/item-dependencies on web-api.ikea.com, given a country/language address and a list of item numbers to check. Returns a JSON array where each checked itemNo carries dependencies[] (each with itemNo, type, name, description, imageUrl, relatedItems[] with type e.g. ADDS_ADDITIONAL_FUNCTION / MUST_BE_COMPLETED_WITH, regularUnitPrice inclTax/exclTax, dependencyType). Use when the user asks what add-ons, required companion parts or related items an IKEA product needs.",
+      "params": [
+        {
+          "name": "item_no",
+          "required": true,
+          "description": "IKEA item number to check dependencies for, e.g. \"00263850\" (from a product page or search result)."
+        },
+        {
+          "name": "country",
+          "description": "Country code for the lookup, e.g. \"de\".",
+          "default": "de"
+        },
+        {
+          "name": "language",
+          "description": "Language code for the lookup, e.g. \"de\".",
+          "default": "de"
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "get_product_discount",
+      "kind": "read",
+      "description": "Ikea (ikea.com, DE/de): look up available product discounts via POST /cart-bff-cf/api/v1/product-discount on web-api.ikea.com, given a country code and a list of product item numbers. Returns a JSON object with discounts[] (empty [] when no offers apply to the given items). Use when the user asks whether IKEA products have discounts / promotional offers by item number.",
+      "params": [
+        {
+          "name": "item_nos",
+          "required": true,
+          "description": "JSON array of IKEA product item number(s) to check for discounts, e.g. [\"00263850\"]. Comes from a product page/search result."
+        },
+        {
+          "name": "country",
+          "description": "Two-letter country code for the market, e.g. \"de\".",
+          "default": "de"
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "get_rewards_points",
+      "kind": "read",
+      "description": "Ikea (ikea.com, DE/de): calculate the IKEA Family reward points earned for a given cart value and country via POST /cart-bff-cf/api/v1/rewards-points on web-api.ikea.com. Body carries an address country and a cartValue; response is a JSON number of reward points (e.g. 9 for a cartValue of 49.99). Use when the user asks how many IKEA Family rewards points a cart/purchase of a certain amount would earn.",
+      "params": [
+        {
+          "name": "cart_value",
+          "required": true,
+          "description": "Cart total to calculate reward points for, as a number, e.g. \"49.99\". Supplied by the user or taken from the cart total."
+        },
+        {
+          "name": "country",
+          "description": "ISO country code for the rewards calculation, e.g. \"de\".",
+          "default": "de"
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "get_product_recommendations",
+      "kind": "read",
+      "description": "Ikea (ikea.com, de/de): fetch complementary product recommendations (\"EasyPicks\") for a given item via POST /cart-bff-cf/api/v1/recommendations on web-api.ikea.com. Returns recommendationItems[] where each entry carries itemNo, type, name, description, imageUrl (imageUrlMain / imageUrlFunctional), regularUnitPrice (inclTax / exclTax) and relatedItems[]. Public catalogue read (no order side effects). Use when the user asks what goes with / is recommended alongside an IKEA product.",
+      "params": [
+        {
+          "name": "item_no",
+          "required": true,
+          "description": "IKEA article number to get recommendations for, e.g. \"00263850\". Comes from a product page or a search result."
+        },
+        {
+          "name": "quantity",
+          "description": "Quantity of the item in context, e.g. \"1\".",
+          "default": "1"
+        },
+        {
+          "name": "postal_code",
+          "description": "German delivery postal code used for regional availability/pricing, e.g. \"10115\".",
+          "default": "10115"
+        },
+        {
+          "name": "country",
+          "description": "ISO country code, e.g. \"de\".",
+          "default": "de"
+        },
+        {
+          "name": "language",
+          "description": "Language code, e.g. \"de\".",
+          "default": "de"
+        },
+        {
+          "name": "store_id",
+          "description": "IKEA store id for regional context, e.g. \"421\".",
+          "default": "421"
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "get_product_model",
+      "kind": "read",
+      "description": "Ikea (ikea.com, DE/de): fetch a product's R\u00d6TERA 3D-model metadata via GET /de/de/rotera/data/model/{id}/ on web-api.ikea.com. Returns a JSON object with productType, productName, productId, measurements[] (each measurementType + value, e.g. height/width/depth/max. load per shelf), modelUrl (a .glb 3D model link) and planeClassification[] (e.g. \"floor\", \"wall\"). Use when the user asks for an IKEA product's dimensions or 3D model in the German store.",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "description": "IKEA product/article number (R\u00d6TERA model id), e.g. \"00263850\". Comes from a product page/listing or a prior search result."
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "list_stores_addons",
+      "kind": "read",
+      "description": "Ikea (ikea.com, DE/de): list detailed IKEA Germany store + add-on location data via GET /de/de/meta-data/informera/stores-addons-detailed.json. Returns a JSON array where each entry carries name, displayName, displayNameAlternate, lat/lng, address (street, zipCode, city, timezone, stateProvinceCode, displayAddress), hours (normal/exceptions/closed with day/open/close), openCloseDates, type (e.g. \"Plan and order point\", \"Pick-up point (External)\"), url, placeId, cashAndCarry, weekStartDay and id. Use when the user asks for IKEA Germany store locations, pickup/collection points, opening hours or addresses.",
+      "params": [
+        {
+          "name": "cb",
+          "description": "Cache-buster token appended by the site's JS, e.g. \"uticjhhhff\". Optional; any value works and it may be omitted."
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "verify_zip",
+      "kind": "write",
+      "description": "Ikea (ikea.com): verify a postal code and resolve its city/cities via POST /address/verifyZip on api.ingka.ikea.com, given a country, language and postCode. Returns a JSON object with \"verified\" (boolean) and \"cities\" (array of matching city names, e.g. [\"Berlin\"] for postCode \"10115\"). Use when the user wants to check whether an IKEA postal/zip code is valid or find the city for a postcode.",
+      "params": [
+        {
+          "name": "postCode",
+          "required": true,
+          "description": "Postal/zip code to verify, e.g. \"10115\". Supplied by the user."
+        },
+        {
+          "name": "country",
+          "description": "ISO country code for the address, e.g. \"de\". Determines the country to verify the postcode in.",
+          "default": "de"
+        },
+        {
+          "name": "language",
+          "description": "Language/locale code for the request, e.g. \"de\".",
+          "default": "de"
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    },
+    {
+      "name": "get_discounts",
+      "kind": "read",
+      "description": "Ikea (ikea.com, DE/de): fetch available discounts / promotional offers for the IKEA store via POST /wdm/api/discounts/get, given a country/language and a cart value. Returns a JSON object with \"current\" and \"upsell\" sections, each carrying delivery, offers[] (id, name, itemNo, qualifyingItemNos[], threshold, rewardType, rewardValue, isDeliveryOffer), itemLevelDiscounts[] and cartLevelDiscounts[]. Use when the user asks about current IKEA promotions / offers / discounts for the German store.",
+      "params": [
+        {
+          "name": "country",
+          "description": "Two-letter country code for the store, e.g. \"de\".",
+          "default": "de"
+        },
+        {
+          "name": "language",
+          "description": "Two-letter language code, e.g. \"de\".",
+          "default": "de"
+        },
+        {
+          "name": "cartValue",
+          "description": "Current cart subtotal used to evaluate cart-value thresholds, as a number, e.g. \"0\" or \"199.99\".",
+          "default": "0"
+        }
+      ],
+      "auth_provider": "ikea-com-de-de-5333a4be537e1a43106b89b6c1047e84"
+    }
+  ]
+}
