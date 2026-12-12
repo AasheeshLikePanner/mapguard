@@ -1,82 +1,100 @@
 package contract_test
 
 import (
-	"encoding/json"
-	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
 	"mapguard/internal/contract"
+	"mapguard/internal/fixture"
 	"mapguard/internal/snapshot"
 )
 
-// syntheticCatalogue builds the load shape the brief specifies:
-// maps x actions x params, with every parameter carrying a required flag.
-func syntheticCatalogue(maps, actions, params int, mutate bool) map[string]string {
-	out := make(map[string]string, maps)
-	for m := 0; m < maps; m++ {
-		key := fmt.Sprintf("map-%04d.example.com", m)
-		doc := map[string]any{
-			"map_key": key, "host": key, "name": key,
-			"version": "1.0.0", "action_count": actions,
-			"requires_login": false, "connect_providers": []string{}, "partial": false,
-		}
-		list := make([]any, 0, actions)
-		for a := 0; a < actions; a++ {
-			action := map[string]any{
-				"name": fmt.Sprintf("action_%02d", a),
-				"kind": "read",
-			}
-			plist := make([]any, 0, params+1)
-			for p := 0; p < params; p++ {
-				plist = append(plist, map[string]any{
-					"name":     fmt.Sprintf("param_%02d", p),
-					"required": p == 0,
-					"default":  json.Number(fmt.Sprint(p)),
-				})
-			}
-			if mutate && m == 0 && a == 0 {
-				plist = append(plist, map[string]any{
-					"name": "param_extra", "required": true,
-				})
-			}
-			action["params"] = plist
-			list = append(list, action)
-		}
-		doc["actions"] = list
-		blob, err := json.Marshal(doc)
-		if err != nil {
-			panic(err)
-		}
-		out[key] = string(blob)
-	}
-	return out
+// scaleWorkload is the published shape: 2,500 maps, 25,000 actions and
+// 200,000 parameters.
+const (
+	scaleMaps    = 2500
+	scaleActions = 10
+	scaleParams  = 8
+)
+
+// changeScenarios walk the catalogue from untouched to completely rewritten.
+var changeScenarios = []struct {
+	name    string
+	changed int
+}{
+	{"identical", 0},
+	{"single-change", 1},
+	{"small-update", 25},
+	{"moderate-update", 250},
+	{"full-update", scaleMaps},
 }
 
-func BenchmarkCheckScale(b *testing.B) {
-	cases := []struct {
-		name    string
-		mutated bool
-	}{
-		{"identical", false},
-		{"one-required-param-added", true},
-	}
-	for _, tc := range cases {
-		b.Run(tc.name, func(b *testing.B) {
-			base := snap("base", snapshot.CoverageComplete, syntheticCatalogue(2500, 10, 8, false))
-			cand := snap("cand", snapshot.CoverageComplete, syntheticCatalogue(2500, 10, 8, tc.mutated))
+func scaleSnapshot(origin string, changed int) snapshot.Snapshot {
+	return snap(origin, snapshot.CoverageComplete, fixture.Catalogue(scaleMaps, scaleActions, scaleParams, changed))
+}
 
-			var findings int
-			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
-				report := contract.Check(base, cand, contract.Policy{})
-				findings = len(report.Findings)
+// BenchmarkCheckScale compares the catalogue in memory. cold builds a fresh
+// cache for every comparison, so only base-to-candidate reuse counts; warm
+// reuses a cache primed by an earlier comparison.
+func BenchmarkCheckScale(b *testing.B) {
+	base := scaleSnapshot("base", 0)
+	policy := contract.Policy{}
+	for _, sc := range changeScenarios {
+		cand := scaleSnapshot("cand", sc.changed)
+		for _, warm := range []bool{false, true} {
+			name := "cold"
+			if warm {
+				name = "warm"
 			}
-			b.StopTimer()
-			b.ReportMetric(float64(findings), "findings")
-		})
+			b.Run(sc.name+"/"+name, func(b *testing.B) {
+				cache := contract.NewCache()
+				if warm {
+					cache.Check(base, cand, policy)
+				}
+				var findings, reused int
+				b.ResetTimer()
+				for i := 0; i < b.N; i++ {
+					if !warm {
+						cache = contract.NewCache()
+					}
+					report := cache.Check(base, cand, policy)
+					findings = len(report.Findings)
+					reused = cache.Stats().Reused
+				}
+				b.StopTimer()
+				b.ReportMetric(float64(findings), "findings")
+				b.ReportMetric(float64(reused), "reused")
+			})
+		}
+	}
+}
+
+// BenchmarkCheckCLIPath measures the real end-to-end path: load both snapshots
+// from disk, verify their digests, then compare.
+func BenchmarkCheckCLIPath(b *testing.B) {
+	root := b.TempDir()
+	before := filepath.Join(root, "base")
+	after := filepath.Join(root, "cand")
+	if err := fixture.Write(before, "cap-base", scaleMaps, scaleActions, scaleParams, 0); err != nil {
+		b.Fatal(err)
+	}
+	if err := fixture.Write(after, "cap-cand", scaleMaps, scaleActions, scaleParams, 1); err != nil {
+		b.Fatal(err)
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		bStart, err := snapshot.Load(before)
+		if err != nil {
+			b.Fatal(err)
+		}
+		cStart, err := snapshot.Load(after)
+		if err != nil {
+			b.Fatal(err)
+		}
+		contract.Check(bStart, cStart, contract.Policy{})
 	}
 }
 
@@ -86,15 +104,14 @@ func TestScaleFindsExactlyTheInjectedChange(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the 200,000-parameter fixture is skipped under -short")
 	}
-	base := snap("base", snapshot.CoverageComplete, syntheticCatalogue(2500, 10, 8, false))
-	same := snap("cand", snapshot.CoverageComplete, syntheticCatalogue(2500, 10, 8, false))
+	base := scaleSnapshot("base", 0)
+	same := scaleSnapshot("cand", 0)
 	if report := contract.Check(base, same, contract.Policy{}); len(report.Findings) != 0 {
 		t.Fatalf("identical 200k-parameter catalogues produced %d findings: %s",
 			len(report.Findings), report.Findings[0].RuleID)
 	}
 
-	mutated := snap("cand", snapshot.CoverageComplete, syntheticCatalogue(2500, 10, 8, true))
-	report := contract.Check(base, mutated, contract.Policy{})
+	report := contract.Check(base, scaleSnapshot("cand", 1), contract.Policy{})
 
 	var required *contract.Finding
 	for i := range report.Findings {
@@ -117,11 +134,11 @@ func TestScaleFindsExactlyTheInjectedChange(t *testing.T) {
 			len(report.Findings), keysOf(report))
 	}
 	wantSeverity(t, report, contract.RuleMapVersionUnchanged, contract.Review)
-	if report.Coverage.MapsCompared != 2500 || report.Coverage.Unknown {
+	if report.Coverage.MapsCompared != scaleMaps || report.Coverage.Unknown {
 		t.Fatalf("coverage = %+v", report.Coverage)
 	}
-	t.Logf("peak RSS after comparing 2,500 maps x 10 actions x 8 params: %.1f MiB (%s)",
-		peakRSSMiB(), peakRSSSource)
+	t.Logf("peak RSS after comparing %d maps x %d actions x %d params: %.1f MiB (%s)",
+		scaleMaps, scaleActions, scaleParams, peakRSSMiB(), peakRSSSource)
 }
 
 func wantSeverity(t *testing.T, report contract.Report, rule string, severity contract.Severity) {

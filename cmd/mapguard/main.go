@@ -40,6 +40,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runCapture(ctx, args[1:], stdout, stderr)
 	case "check":
 		return runCheck(ctx, args[1:], stdout, stderr)
+	case "impact":
+		return runImpact(ctx, args[1:], stdout, stderr)
 	case "audit":
 		return runAudit(ctx, args[1:], stdout, stderr)
 	case "replay":
@@ -164,6 +166,7 @@ func runCheck(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	candidate := fs.String("candidate", "", "candidate snapshot directory")
 	format := fs.String("format", "text", "output format: text or json")
 	strict := fs.Bool("strict", false, "treat REVIEW findings as blocking")
+	index := fs.String("index", "", "directory for a persistent index of validated contracts (speeds up repeat runs)")
 	required := stringList{}
 	fs.Var(&required, "require-map", "map key that must be conclusive (repeatable)")
 	if err := fs.Parse(args); err != nil {
@@ -188,13 +191,173 @@ func runCheck(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		return exitOperational
 	}
 
-	report := contract.Check(before, after, contract.Policy{RequireMaps: required})
+	cache := contract.NewCache()
+	if *index != "" {
+		cache, err = contract.OpenCache(*index)
+		if err != nil {
+			fmt.Fprintf(stderr, "mapguard check: %v\n", err)
+			return exitOperational
+		}
+	}
+	report := cache.Check(before, after, contract.Policy{RequireMaps: required})
+	if err := cache.Close(); err != nil {
+		fmt.Fprintf(stderr, "mapguard check: index not saved: %v\n", err)
+	}
 	code := exitForReport(ctx, report, *strict)
 	if err := writeContractReport(stdout, report, *format, code); err != nil {
 		fmt.Fprintf(stderr, "mapguard check: write output: %v\n", err)
 		return exitOperational
 	}
 	return code
+}
+
+func runImpact(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("impact", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	base := fs.String("base", "", "baseline snapshot directory")
+	candidate := fs.String("candidate", "", "candidate snapshot directory")
+	consumersPath := fs.String("consumers", "", "consumer manifest describing known workflow calls")
+	format := fs.String("format", "text", "output format: text or json")
+	strict := fs.Bool("strict", false, "treat calls needing review as blocking")
+	index := fs.String("index", "", "directory for a persistent index of validated contracts")
+	required := stringList{}
+	fs.Var(&required, "require-map", "map key that must be conclusive (repeatable)")
+	if err := fs.Parse(args); err != nil {
+		return exitOperational
+	}
+	if *base == "" || *candidate == "" || *consumersPath == "" {
+		fmt.Fprintln(stderr, "mapguard impact: --base, --candidate and --consumers are required")
+		return exitOperational
+	}
+	if err := validFormat(*format); err != nil {
+		fmt.Fprintf(stderr, "mapguard impact: %v\n", err)
+		return exitOperational
+	}
+	consumers, err := contract.LoadConsumers(*consumersPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "mapguard impact: %v\n", err)
+		return exitOperational
+	}
+	before, err := snapshot.Load(*base)
+	if err != nil {
+		fmt.Fprintf(stderr, "mapguard impact: %v\n", err)
+		return exitOperational
+	}
+	after, err := snapshot.Load(*candidate)
+	if err != nil {
+		fmt.Fprintf(stderr, "mapguard impact: %v\n", err)
+		return exitOperational
+	}
+
+	cache := contract.NewCache()
+	if *index != "" {
+		cache, err = contract.OpenCache(*index)
+		if err != nil {
+			fmt.Fprintf(stderr, "mapguard impact: %v\n", err)
+			return exitOperational
+		}
+	}
+	report := cache.Impact(before, after, contract.Policy{RequireMaps: required}, consumers)
+	if err := cache.Close(); err != nil {
+		fmt.Fprintf(stderr, "mapguard impact: index not saved: %v\n", err)
+	}
+	code := exitForImpact(ctx, report, *strict)
+	if err := writeImpactReport(stdout, report, *format, code); err != nil {
+		fmt.Fprintf(stderr, "mapguard impact: write output: %v\n", err)
+		return exitOperational
+	}
+	return code
+}
+
+func exitForImpact(ctx context.Context, report contract.ImpactReport, strict bool) int {
+	if ctx.Err() != nil {
+		return exitInterrupted
+	}
+	if report.Unknown() {
+		return exitOperational
+	}
+	if report.Blocking(strict) {
+		return exitBlocking
+	}
+	return exitPass
+}
+
+// maxImpactLines bounds the human-readable call listing. The JSON form carries
+// every call; the text form is for a person reading a terminal.
+const maxImpactLines = 24
+
+type jsonImpactReport struct {
+	FormatVersion int `json:"format_version"`
+	contract.ImpactReport
+	Exit int `json:"exit"`
+}
+
+func writeImpactReport(w io.Writer, report contract.ImpactReport, format string, code int) error {
+	if format == "json" {
+		blob, err := json.MarshalIndent(jsonImpactReport{FormatVersion: 1, ImpactReport: report, Exit: code}, "", "  ")
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(append(blob, '\n'))
+		return err
+	}
+	_, err := io.WriteString(w, renderImpactReport(report, code))
+	return err
+}
+
+func renderImpactReport(report contract.ImpactReport, code int) string {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "mapguard impact\n")
+	fmt.Fprintf(&sb, "base:      %s (capture %s)\n", report.Base, report.BaseCapture)
+	fmt.Fprintf(&sb, "candidate: %s (capture %s)\n", report.Candidate, report.CandidateCapture)
+	fmt.Fprintf(&sb, "consumers: %d workflow(s), %d call(s)\n\n", report.Workflows, report.Calls)
+
+	c := report.Counts
+	for _, row := range []struct {
+		label string
+		n     int
+	}{
+		{"incompatible", c.Incompatible},
+		{"needs review", c.Review},
+		{"compatible", c.Compatible},
+		{"unaffected", c.Unaffected},
+		{"unknown", c.Unknown},
+	} {
+		fmt.Fprintf(&sb, "%-14s %d\n", row.label, row.n)
+	}
+
+	shown := report.Impacts
+	truncated := 0
+	if len(shown) > maxImpactLines {
+		truncated = len(shown) - maxImpactLines
+		shown = shown[:maxImpactLines]
+	}
+	sb.WriteString("\n")
+	lastClass := contract.ImpactClass("")
+	for _, impact := range shown {
+		if impact.Class != lastClass {
+			fmt.Fprintf(&sb, "%s\n", strings.ToUpper(string(impact.Class)))
+			lastClass = impact.Class
+		}
+		fmt.Fprintf(&sb, "  %s call %d  %s %s\n", impact.Workflow, impact.Ordinal, impact.MapKey, impact.Action)
+		for _, reason := range impact.Reasons {
+			fmt.Fprintf(&sb, "    %s  %s\n", reason.RuleID, reason.Detail)
+			if reason.Witness != "" {
+				fmt.Fprintf(&sb, "    witness: %s\n", reason.Witness)
+			}
+		}
+	}
+	if truncated > 0 {
+		fmt.Fprintf(&sb, "  ... %d more call(s); use --format json for all of them\n", truncated)
+	}
+	if len(shown) == 0 {
+		sb.WriteString("no consumer call is affected by the checked changes\n")
+	}
+	for _, note := range report.Notes {
+		fmt.Fprintf(&sb, "\nnote: %s\n", note)
+	}
+	fmt.Fprintf(&sb, "\nexit: %d\n", code)
+	return sb.String()
 }
 
 func runAudit(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -453,6 +616,8 @@ usage:
   mapguard capture --import <index.json> --out <dir>
   mapguard audit   --snapshot <dir> [--format text|json] [--strict]
   mapguard check   --base <dir> --candidate <dir> [--format text|json] [--strict]
+  mapguard impact  --base <dir> --candidate <dir> --consumers <file.json>
+                   [--format text|json] [--strict]
   mapguard replay  --cases <file.json> [--format text|json] [--strict]
 
 capture reads public metadata only: GET /api/sites and /api/sites/{map_key}.

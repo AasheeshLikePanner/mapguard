@@ -15,9 +15,54 @@ import (
 // caller. It never touches the network and its result depends only on the
 // snapshots, the policy and the engine version.
 func Check(before, after snapshot.Snapshot, policy Policy) Report {
-	bc := Normalize(before)
-	ac := Normalize(after)
+	return NewCache().Check(before, after, policy)
+}
 
+// Check is Check, reusing the map normalization this cache already validated.
+// Reuse changes only the work done, never the report.
+func (c *Cache) Check(before, after snapshot.Snapshot, policy Policy) Report {
+	c.index.enable(sharesPayloads(before, after))
+	return check(before, after, policy, c, true)
+}
+
+// sharesPayloads reports whether the two snapshots have enough map-detail
+// payloads in common for a persisted index to pay for reading itself. When a
+// catalogue turns over completely there is nothing to reuse, and loading the
+// index would only add work to an already expensive run.
+func sharesPayloads(before, after snapshot.Snapshot) bool {
+	digests := make(map[string]struct{}, len(before.Manifest.Observations))
+	for _, obs := range before.Manifest.Observations {
+		if obs.Kind == snapshot.KindMapDetail && obs.Status == 200 && obs.SHA256 != "" {
+			digests[obs.SHA256] = struct{}{}
+		}
+	}
+	if len(digests) == 0 {
+		return false
+	}
+	total, shared := 0, 0
+	for _, obs := range after.Manifest.Observations {
+		if obs.Kind != snapshot.KindMapDetail || obs.Status != 200 || obs.SHA256 == "" {
+			continue
+		}
+		total++
+		if _, ok := digests[obs.SHA256]; ok {
+			shared++
+		}
+	}
+	return total > 0 && shared*2 >= total
+}
+
+// check runs the comparison with the incremental shortcuts switchable, so a
+// test can obtain the unreused reference and prove the two agree.
+func check(before, after snapshot.Snapshot, policy Policy, cache *Cache, reuse bool) Report {
+	bc := cache.Normalize(before)
+	ac := cache.Normalize(after)
+	return buildReport(before, after, bc, ac, policy, reuse)
+}
+
+// buildReport turns two already-normalized contracts into a report. Impact uses
+// it directly so a single run normalizes each snapshot once.
+func buildReport(before, after snapshot.Snapshot, bc, ac Contract, policy Policy, reuse bool) Report {
 	r := Report{
 		EngineVersion:    snapshot.EngineVersion,
 		Command:          "check",
@@ -32,7 +77,7 @@ func Check(before, after snapshot.Snapshot, policy Policy) Report {
 	}
 
 	findings := append(auditFindings(bc), auditFindings(ac)...)
-	findings = append(findings, compareContracts(bc, ac)...)
+	findings = append(findings, compareContracts(bc, ac, reuse)...)
 
 	cov := ReportCoverage{BaseMaps: len(bc.Maps), CandidateMaps: len(ac.Maps)}
 	required := policy.RequireMaps
@@ -80,7 +125,8 @@ func Check(before, after snapshot.Snapshot, policy Policy) Report {
 				snippetOf(beforeMap.Evidence, pointer("map_key"), `{"map_key":`+strconvString(key)+`}`), nil,
 				explanation, ""))
 		case !inBase && inCandidate:
-			cov.Added = append(cov.Added, key)
+			// The added key is recorded once, below, from the candidate's full
+			// key set rather than twice from two different scopes.
 			findings = append(findings, newFinding(RuleMapAdded, Info, key, "", "", "map-detail", nil,
 				snippetOf(afterMap.Evidence, pointer("map_key"), `{"map_key":`+strconvString(key)+`}`),
 				"the map key is new in the candidate; no previous caller is affected by its presence", ""))

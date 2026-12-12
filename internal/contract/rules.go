@@ -49,7 +49,10 @@ type comparator struct {
 	found  []Finding
 }
 
-func compareContracts(before, after Contract) []Finding {
+// compareContracts diffs the maps both snapshots share. With reuse set it skips
+// maps proven identical by digest; without it, every comparable map is diffed,
+// which is the reference the incremental path must match.
+func compareContracts(before, after Contract, reuse bool) []Finding {
 	c := &comparator{before: before, after: after, seen: map[string]bool{}}
 	keys := make([]string, 0, len(before.Maps))
 	for key := range before.Maps {
@@ -59,9 +62,22 @@ func compareContracts(before, after Contract) []Finding {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
+		if reuse && samePayload(before.Maps[key], after.Maps[key]) {
+			continue
+		}
 		c.compareOne(before.Maps[key], after.Maps[key])
 	}
 	return c.found
+}
+
+// samePayload reports whether both maps were normalized from byte-identical
+// response bodies. Comparison reads contract content only, never the capture
+// that recorded it, so equal bytes cannot produce a finding; skipping the diff
+// removes the work, not a result. An empty digest proves nothing and forces the
+// full comparison.
+func samePayload(before, after *Map) bool {
+	sum := before.Evidence.SHA256
+	return sum != "" && sum == after.Evidence.SHA256
 }
 
 func (c *comparator) compareOne(before, after *Map) {

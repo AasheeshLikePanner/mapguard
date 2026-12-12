@@ -12,7 +12,12 @@ import (
 
 // Normalize turns captured wire responses into observed contracts. It records
 // problems instead of guessing: unsupported shapes become UNKNOWN scope.
-func Normalize(s snapshot.Snapshot) Contract {
+func Normalize(s snapshot.Snapshot) Contract { return normalizeWith(s, nil) }
+
+// Normalize is Normalize, reusing and populating c's validated map results.
+func (c *Cache) Normalize(s snapshot.Snapshot) Contract { return normalizeWith(s, c) }
+
+func normalizeWith(s snapshot.Snapshot, cache *Cache) Contract {
 	c := Contract{
 		CaptureID:  s.Manifest.CaptureID,
 		SourceMode: s.Manifest.SourceMode,
@@ -28,7 +33,7 @@ func Normalize(s snapshot.Snapshot) Contract {
 		case snapshot.KindMapDetail:
 			switch obs.Status {
 			case 200:
-				m, problems := normalizeDetail(obs, data, c.CaptureID)
+				m, problems := cache.detail(obs, data, c.CaptureID)
 				c.Problems = append(c.Problems, problems...)
 				if m == nil {
 					continue
