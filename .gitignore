@@ -5,6 +5,9 @@
 /mapguard
 *.test
 
+# Snapshots produced by the CI smoke test
+/snapshots/
+
 # Coverage artifacts
 coverage.out
 coverage.html

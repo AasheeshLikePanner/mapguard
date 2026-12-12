@@ -108,8 +108,10 @@ func TestMapKeyEscaping(t *testing.T) {
 func TestUnsafeMapKeysRejected(t *testing.T) {
 	bad := []string{"", " padded.com", "trailing.com ", "/leading.com", "line\nbreak.com", strings.Repeat("a", 256)}
 	src := newSource("http://127.0.0.1:1")
-	for _, key := range bad {
-		t.Run(fmt.Sprintf("%q", key), func(t *testing.T) {
+	for i, key := range bad {
+		// Name subtests by index: a 256-byte key in the subtest name would push
+		// t.TempDir() past the filesystem's filename limit.
+		t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) {
 			_, err := snapshot.Capture(context.Background(), src, plan(key), filepath.Join(t.TempDir(), "snap"))
 			if err == nil {
 				t.Fatalf("Capture accepted unsafe key %q", key)
