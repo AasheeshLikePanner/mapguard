@@ -3,7 +3,10 @@
 // no shared state between runs.
 package contract
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Severity is how much a finding threatens an existing consumer.
 type Severity string
@@ -91,8 +94,9 @@ type Map struct {
 
 // Evidence points back to the bytes a claim rests on.
 type Evidence struct {
-	CaptureID string `json:"capture_id,omitempty"`
-	SHA256    string `json:"sha256,omitempty"`
+	CaptureID string    `json:"capture_id,omitempty"`
+	SHA256    string    `json:"sha256,omitempty"`
+	FetchedAt time.Time `json:"fetched_at,omitempty"`
 }
 
 // Absence is what a capture established about a map key that returned 404.

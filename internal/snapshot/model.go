@@ -45,6 +45,11 @@ const (
 	MapMissing           = "missing"
 )
 
+// RemovalSeparation is the minimum gap between two 404 observations before
+// they count as independent evidence that a map is gone. A closer pair is one
+// cached response recorded twice, not two observations.
+const RemovalSeparation = time.Second
+
 // Request is the closed set of public metadata reads MapGuard can make. It is
 // deliberately not a URL: callers choose a source kind and typed arguments.
 type Request struct {

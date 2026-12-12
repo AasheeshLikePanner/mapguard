@@ -29,8 +29,7 @@ its URL, status, content type, UTC time, byte length and SHA-256 in
 | MCP manifest | 24 tools, all annotated, `idempotentHint`/`readOnlyHint`/`destructiveHint`/`openWorldHint` |
 | Absence shape | HTTP 404 with `{"error":"not_found"}` |
 
-Three wire details differ from the design brief's prose and are implemented as
-observed, not as assumed:
+Three wire details are implemented as observed, not as assumed:
 
 1. Action inputs are published as `params`, not `parameters`.
 2. `outcome` is present only when an action cannot do its whole job; absent
@@ -38,7 +37,7 @@ observed, not as assumed:
 3. The pinned OpenAPI error enum has 21 codes. It does **not** contain
    `KEY_REVOKED`, `KEY_SCOPE_BLOCKED`, `KEY_ORG_SEAT_REQUIRED`,
    `MEMBER_NOT_LINKED`, `APPROVAL_PENDING`, `DELEGATION_DENIED` or
-   `ACTION_UNAVAILABLE`, which the brief's replay table cites. Replay reports
+   `ACTION_UNAVAILABLE`, which consumer guidance cites. Replay reports
    those as `unknown` rather than inventing a decision.
 
 **No real-world discrepancy is claimed.** The audit of the real capture yields
@@ -119,15 +118,18 @@ green check.
 - A map detail is compared only when the map key and the required fields are
   readable. Unsupported shapes are scoped UNKNOWN, not silently skipped.
 - A single 404 is not a removal. Removal needs two observations: `--confirm-removals`
-  re-GETs after `--removal-wait`, and only then is `MAP_REMOVED` emitted.
+  re-GETs after `--removal-wait`, and only then is `MAP_REMOVED` emitted. The two
+  404s must be separate fetches at least one second apart; evidence recorded at
+  the same instant is one cached response and stays unconfirmed.
 - A recorded 404 carried in an import index is preserved as evidence even when
   its key is outside the capture scope, so absence is reported as
   "absent, unconfirmed" with its 404 observation rather than as "no evidence".
 - A missing map in a partial catalogue never yields mass removals. The capture
   publishes `coverage: incomplete` and the check exits 2.
 - Snapshots are immutable directories: raw bytes first, manifest last,
-  `fsync`, then rename. Loading verifies format, regular files, size and
-  SHA-256; symlinks and traversal are refused.
+  `fsync`, then rename. Loading verifies format, size and SHA-256; the manifest
+  and `raw/` must be real files and directories, and symlinks, nested raw paths
+  and traversal are refused.
 - A capture asked for nothing refuses to publish at all. An empty scope can
   never produce a `complete` snapshot, so `capture` with no map, no `--scan`,
   no `--protocols` and no import exits 2 and leaves no directory behind.
@@ -165,7 +167,7 @@ Hardware: Intel Core i5-14400F, Fedora 44, Go 1.24.x.
 | Run | Command | Result |
 | --- | --- | --- |
 | Scale correctness | `go test -run TestScaleFindsExactlyTheInjectedChange ./internal/contract` | PASS, peak RSS 227.9 MiB for 2,500 maps × 10 actions × 8 params (200,000 params) |
-| Scale comparison | `go test -run=^$ -bench BenchmarkCheckScale -benchmem ./internal/contract` | 1.46 s/op identical, 1.44 s/op with one injected break; 612 MB/op, 11.18 M allocs/op |
+| Scale comparison | `go test -run=^$ -bench BenchmarkCheckScale -benchmem ./internal/contract` | 1.35 s/op identical, 1.36 s/op with one injected break; 612 MB/op, 11.18 M allocs/op |
 | Quality gates | `go test -shuffle=on -count=5 ./...`, `go test -race ./...`, `go test -coverprofile=… ./...` | all packages ok, order-independent; 80.3% statement coverage |
 | Live adapter | `mapguard capture --map asos.com --map ikea.com/de/de --map 1800contacts.com --protocols` | complete, 5 observations, 3 maps observed |
 | Live audit | `mapguard audit --snapshot <live>` | exit 0, 0 breaking, 0 review, 1 info (OpenAPI pin) |
@@ -173,9 +175,11 @@ Hardware: Intel Core i5-14400F, Fedora 44, Go 1.24.x.
 
 The scale figures are local-fixture numbers, not a production claim. The
 preserved and live captures were taken on the same day, so the comparison
-demonstrates the gate working, not a historical drift finding.
+demonstrates the gate working, not a historical drift finding. The benchmark in
+`internal/contract/scale_test.go` also asserts the answer: an identical
+200k-parameter catalogue produces zero findings, and one injected required
+parameter produces exactly the break plus the unchanged-version review.
 
-The benchmark lives in `internal/contract/scale_test.go` and also asserts the
-answer: an identical 200k-parameter catalogue produces zero findings, and one
-injected required parameter produces exactly the break plus the
-unchanged-version review.
+## License
+
+MIT. See `LICENSE`.

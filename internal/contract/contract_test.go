@@ -333,11 +333,13 @@ func TestUnsupportedShapesAreUnknownNotGreen(t *testing.T) {
 
 func TestMapRemovalNeedsConfirmation(t *testing.T) {
 	base := one("base", doc("m.com", "1.0.0", false, wireAction{Name: "a", Kind: "read"}))
+	first := time.Date(2026, 12, 12, 18, 0, 0, 0, time.UTC)
 
 	single := snap("cand", snapshot.CoverageComplete, nil)
 	single.Manifest.Observations = append(single.Manifest.Observations, snapshot.Observation{
 		Kind: snapshot.KindMapDetail, Status: 404, MapKey: "m.com",
 		File: "raw/404.json", SHA256: strings.Repeat("a", 64), Bytes: 21,
+		FetchedAt: first,
 	})
 	single.Raw["raw/404.json"] = []byte(`{"error":"not_found"}`)
 	report := contract.Check(base, single, contract.Policy{})
@@ -351,6 +353,7 @@ func TestMapRemovalNeedsConfirmation(t *testing.T) {
 	confirmed.Manifest.Observations = append(confirmed.Manifest.Observations, snapshot.Observation{
 		Kind: snapshot.KindMapDetail, Status: 404, MapKey: "m.com",
 		File: "raw/404b.json", SHA256: strings.Repeat("b", 64), Bytes: 21,
+		FetchedAt: first.Add(time.Minute),
 	})
 	confirmed.Raw = map[string][]byte{
 		"raw/404.json":  []byte(`{"error":"not_found"}`),

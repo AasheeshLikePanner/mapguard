@@ -3,7 +3,6 @@ package snapshot_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -545,14 +544,104 @@ func TestValidateJSONRejectsDuplicatesAndDepth(t *testing.T) {
 	}
 }
 
-func TestFuzzValidateJSONNeverPanics(t *testing.T) {
-	seeds := []string{`{}`, `[]`, `{"a":1}`, `{"a":{"b":[1,2,3]}}`, `null`, `"x"`, `{"a":1,"a":2}`}
+func FuzzValidateJSON(f *testing.F) {
+	seeds := []string{`{}`, `[]`, `{"a":1}`, `{"a":{"b":[1,2,3]}}`, `null`, `"x"`, `{"a":1,"a":2}`,
+		``, `{`, `}`, `[[[[`, "\x00", strings.Repeat("[", 10000)}
 	for _, seed := range seeds {
-		_ = snapshot.ValidateJSON([]byte(seed), 4)
+		f.Add(seed, 8)
 	}
-	for _, junk := range []string{"", "{", "}", "[[[[", "\x00", strings.Repeat("[", 10000)} {
-		_ = snapshot.ValidateJSON([]byte(junk), 8)
+	f.Fuzz(func(t *testing.T, doc string, depth int) {
+		if depth < 1 || depth > 64 {
+			depth = 8
+		}
+		_ = snapshot.ValidateJSON([]byte(doc), depth)
+	})
+}
+
+func oneObsManifest(file string) snapshot.Manifest {
+	return snapshot.Manifest{
+		FormatVersion: snapshot.FormatVersion,
+		CaptureID:     "cap-test",
+		SourceMode:    snapshot.ModeImport,
+		EngineVersion: snapshot.EngineVersion,
+		Coverage:      snapshot.Coverage{Status: snapshot.CoverageComplete},
+		Observations: []snapshot.Observation{{
+			Kind: snapshot.KindMapDetail, Status: 200, MapKey: "a.example",
+			FetchedAt: fixedNow(), File: file,
+		}},
 	}
 }
 
-var _ = errors.Is
+func TestLoadRejectsSymlinkIndirection(t *testing.T) {
+	build := func(t *testing.T) string {
+		t.Helper()
+		dir := filepath.Join(t.TempDir(), "snap")
+		if err := snapshot.Publish(dir, oneObsManifest("raw/a.json"), map[string][]byte{"raw/a.json": []byte(`{"ok":true}`)}); err != nil {
+			t.Fatalf("Publish: %v", err)
+		}
+		return dir
+	}
+
+	t.Run("manifest", func(t *testing.T) {
+		dir := build(t)
+		target := filepath.Join(t.TempDir(), "manifest-elsewhere.json")
+		if err := os.Rename(filepath.Join(dir, "manifest.json"), target); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(dir, "manifest.json")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := snapshot.Load(dir); err == nil {
+			t.Fatal("Load followed a symlinked manifest.json")
+		}
+	})
+
+	t.Run("raw directory", func(t *testing.T) {
+		dir := build(t)
+		outside := filepath.Join(t.TempDir(), "raw-outside")
+		if err := os.Rename(filepath.Join(dir, "raw"), outside); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, filepath.Join(dir, "raw")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := snapshot.Load(dir); err == nil {
+			t.Fatal("Load followed a symlinked raw/ directory into another tree")
+		}
+	})
+}
+
+func TestPublishRejectsNestedRawPath(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "snap")
+	err := snapshot.Publish(dir, oneObsManifest("raw/sub/a.json"), map[string][]byte{"raw/sub/a.json": []byte(`{}`)})
+	if err == nil {
+		t.Fatal("Publish accepted a nested raw path, which leaves an intermediate directory to be symlinked")
+	}
+	if _, statErr := os.Lstat(dir); !os.IsNotExist(statErr) {
+		t.Fatal("a rejected snapshot was still published")
+	}
+}
+
+func TestRemovalConfirmationRequiresSeparation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":"not_found"}`))
+	}))
+	defer srv.Close()
+
+	p := plan("gone.example")
+	p.ConfirmRemoval = true
+	p.RemovalWait = 0
+	manifest, err := snapshot.Capture(context.Background(), newSource(srv.URL), p, filepath.Join(t.TempDir(), "snap"))
+	if err != nil {
+		t.Fatalf("Capture: %v", err)
+	}
+	if len(manifest.Observations) != 2 {
+		t.Fatalf("observations = %d, want the re-GET to have happened", len(manifest.Observations))
+	}
+	cov := manifest.Coverage.Maps[0]
+	if cov.Status != snapshot.MapAbsentUnconfirmed {
+		t.Fatalf("status = %q, want %q: two 404s sharing one instant are one cached response", cov.Status, snapshot.MapAbsentUnconfirmed)
+	}
+}

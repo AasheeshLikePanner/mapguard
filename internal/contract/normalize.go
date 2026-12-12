@@ -82,7 +82,7 @@ func Normalize(s snapshot.Snapshot) Contract {
 		}
 	}
 	for _, abs := range c.Absences {
-		abs.Confirmed = len(abs.Observations) >= 2
+		abs.Confirmed = independentObservations(abs.Observations)
 	}
 	for key := range c.Maps {
 		if _, both := c.Absences[key]; both {
@@ -383,7 +383,27 @@ func evidenceOf(obs snapshot.Observation, captureID string) Evidence {
 	return Evidence{
 		CaptureID: captureID,
 		SHA256:    obs.SHA256,
+		FetchedAt: obs.FetchedAt,
 	}
+}
+
+// independentObservations reports whether the evidence holds two fetches far
+// enough apart to be independent. Counting 404s alone would let a single
+// cached response, recorded twice, confirm that a live map was deleted.
+func independentObservations(obs []Evidence) bool {
+	if len(obs) < 2 {
+		return false
+	}
+	earliest, latest := obs[0].FetchedAt, obs[0].FetchedAt
+	for _, o := range obs[1:] {
+		if o.FetchedAt.Before(earliest) {
+			earliest = o.FetchedAt
+		}
+		if o.FetchedAt.After(latest) {
+			latest = o.FetchedAt
+		}
+	}
+	return latest.Sub(earliest) >= snapshot.RemovalSeparation
 }
 
 // canonicalDefault normalizes a default value exactly: numbers keep their

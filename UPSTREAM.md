@@ -1,8 +1,8 @@
 # Upstream proposal (not yet sent)
 
 Status: draft. Nothing has been opened against AgentWeb-Labs/agentweb-mcp.
-The brief says not to open a PR until maintainers confirm it is wanted, and to
-lead with a reproduced finding rather than a feature list.
+It stays unsent until maintainers confirm it is wanted, and it leads with a
+reproduced finding rather than a feature list.
 
 ## What the public surfaces already do well
 

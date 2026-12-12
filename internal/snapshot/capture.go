@@ -223,10 +223,11 @@ func Capture(ctx context.Context, src Source, plan Plan, dir string) (Manifest, 
 }
 
 type mapState struct {
-	key     string
-	status  string
-	absence int
-	reason  string
+	key      string
+	status   string
+	absence  int
+	reason   string
+	absentAt time.Time
 }
 
 func (m *mapState) detail() string {
@@ -355,6 +356,12 @@ func (c *collector) recordDetail(ctx context.Context, st *mapState, obs Observat
 		return nil
 	case 404:
 		if confirmation {
+			if gap := obs.FetchedAt.Sub(st.absentAt); gap < RemovalSeparation {
+				st.status = MapAbsentUnconfirmed
+				st.absence = 1
+				st.reason = fmt.Sprintf("second 404 came %s after the first; not independent evidence", gap)
+				return nil
+			}
 			st.status = MapAbsentConfirmed
 			st.absence = 2
 			st.reason = ""
@@ -362,6 +369,7 @@ func (c *collector) recordDetail(ctx context.Context, st *mapState, obs Observat
 		}
 		st.status = MapAbsentUnconfirmed
 		st.absence = 1
+		st.absentAt = obs.FetchedAt
 		if !c.plan.ConfirmRemoval {
 			st.reason = "single 404; removal is unconfirmed"
 			return nil

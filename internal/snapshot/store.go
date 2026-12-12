@@ -85,7 +85,23 @@ func Load(dir string) (Snapshot, error) {
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return Snapshot{}, fmt.Errorf("snapshot: %s is not a directory", dir)
 	}
-	blob, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	manifestPath := filepath.Join(dir, "manifest.json")
+	mf, err := os.Lstat(manifestPath)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("snapshot: read manifest: %w", err)
+	}
+	if mf.Mode()&os.ModeSymlink != 0 || !mf.Mode().IsRegular() {
+		return Snapshot{}, fmt.Errorf("snapshot: %s: manifest.json is not a regular file", dir)
+	}
+	rawDir := filepath.Join(dir, "raw")
+	rf, err := os.Lstat(rawDir)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("snapshot: %s: %w", dir, err)
+	}
+	if rf.Mode()&os.ModeSymlink != 0 || !rf.IsDir() {
+		return Snapshot{}, fmt.Errorf("snapshot: %s: raw/ is not a real directory", dir)
+	}
+	blob, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("snapshot: read manifest: %w", err)
 	}
@@ -153,8 +169,12 @@ func validRelFile(name string) error {
 	if name == ".." || strings.HasPrefix(name, "../") {
 		return fmt.Errorf("snapshot: raw filename %q escapes the snapshot", name)
 	}
-	if !strings.HasPrefix(name, "raw/") {
+	rest := strings.TrimPrefix(name, "raw/")
+	if rest == name || rest == "" {
 		return fmt.Errorf("snapshot: raw filename %q must live under raw/", name)
+	}
+	if strings.Contains(rest, "/") {
+		return fmt.Errorf("snapshot: raw filename %q must be one component under raw/", name)
 	}
 	return nil
 }
