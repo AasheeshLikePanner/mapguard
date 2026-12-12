@@ -1,58 +1,73 @@
-# Upstream proposal (not yet sent)
+# Notes on AgentWeb's public contracts
 
-Status: draft. Nothing has been opened against AgentWeb-Labs/agentweb-mcp.
-It stays unsent until maintainers confirm it is wanted, and it leads with a
-reproduced finding rather than a feature list.
+While building MapGuard, I went through AgentWeb's public Action Map metadata,
+MCP manifest and REST specification. Two things stood out that I think are worth
+clarifying for clients consuming the API.
 
-## What the public surfaces already do well
+Both observations come from the preserved
+[OpenAPI 0.9.0 capture](testdata/captured/raw/openapi.json), not from live action
+execution. The [capture index](testdata/captured/index.json) records the source
+and digest.
 
-The public metadata is unusually complete for a consumer-side gate: map detail
-carries `map_key`, `version`, per-action `kind`, `auth_provider`, `partial`
-outcomes with `missing_step`, and per-parameter `required`/`description`/
-`default`. Duplicate object keys and duplicate identities are absent from every
-preserved capture. The MCP manifest annotates all 24 tools. None of this needed
-workarounds.
+Source: `https://www.agentweb.us/openapi.json`
+Captured: 2026-12-12 17:07:14 UTC
 
-## Two small, concrete observations
+## 1. Retry safety is not declared as a typed field
 
-1. **Retry safety is described in prose, not declared as a schema field.**
-   In OpenAPI 0.9.0 (`https://www.agentweb.us/openapi.json`, sha256
-   `4c370f3f…`, retrieved 2026-12-12T17:46Z) the string `safe_to_retry`
-   appears exactly twice, both inside `description` prose of
-   `ExecuteErrorResponse.error.credits` and `…error.usage_cap`. Both of those
-   are declared as bare `{"type":"object"}` with no `properties`, so neither
-   field is machine-readable. `safe_to_retry` does not appear at all in
-   `ExecuteResult` or in `SiteDirectoryActionOutcome` (whose only properties
-   are `status` and `missing_step`). A consumer therefore cannot read retry
-   safety from a success envelope without parsing English. Declaring it as a
-   typed property would make "retry is eligible" distinguishable from "retry
-   is authorized".
+The REST documentation describes a partial execution outcome with a
+`safe_to_retry` value.
 
-2. **Error codes used by client guidance are not in the pinned enum.**
-   `ExecuteErrorResponse.error.code` declares 21 values. Checked individually
-   against that enum, all seven of `KEY_REVOKED`, `KEY_SCOPE_BLOCKED`,
-   `KEY_ORG_SEAT_REQUIRED`, `MEMBER_NOT_LINKED`, `APPROVAL_PENDING`,
-   `DELEGATION_DENIED` and `ACTION_UNAVAILABLE` are absent, and each string
-   occurs zero times anywhere in the document. Either the enum is behind the
-   implementation, or client guidance is ahead of it. Publishing the
-   authoritative list would remove a real source of consumer guesswork.
+In the captured specification, `safe_to_retry` appears in the descriptions of
+`ExecuteErrorResponse.error.credits` and
+`ExecuteErrorResponse.error.usage_cap`. It is not declared as a property in
+those objects or in the execution result schema. The site directory outcome
+schema only exposes `status` and `missing_step`.
 
-Both are documentation/schema observations from a single point in time. No
-execution endpoint was called, so neither is a claim about runtime behaviour.
+It would help clients if the execution response explicitly declared whether a
+retry is safe, when that information is available. A client still needs to check
+authorization separately before repeating a write.
 
-## Optional small check for the docs generator
+To inspect the relevant schemas:
 
-`scripts/sync-tools.mjs` regenerates `TOOLS.md` from the manifest. A
-`--check` mode that renders in memory and exits non-zero when the committed
-file differs (without rewriting it) would make documentation drift visible in
-CI with no other change. MapGuard deliberately does not ship a competing
-renderer; it only compares exact tool names when a `TOOLS.md` is captured
-alongside the manifest, and reports differences as possible drift.
+```sh
+spec=testdata/captured/raw/openapi.json
 
-## What MapGuard would offer as a companion
+jq '.components.schemas.ExecuteResult.properties.outcome' "$spec"
+jq '.components.schemas.SiteDirectoryActionOutcome.properties' "$spec"
+jq '.components.schemas.ExecuteErrorResponse.properties.error.properties | {credits, usage_cap}' "$spec"
+grep -n 'safe_to_retry' "$spec"
+```
 
-A consumer-side compatibility fixture: pin two map-detail observations, run the
-comparator offline, and get per-identity findings with a symbolic witness for
-the caller that breaks. It complements internal map maintenance rather than
-replacing it: it cannot see website changes that never reach public metadata,
-and it makes no claim about runtime behaviour.
+## 2. Documented error codes are missing from the enum
+
+The REST documentation also mentions these seven errors, but none appears in the
+captured `ExecuteErrorResponse.error.code` enum:
+
+- `KEY_REVOKED`
+- `KEY_SCOPE_BLOCKED`
+- `KEY_ORG_SEAT_REQUIRED`
+- `MEMBER_NOT_LINKED`
+- `APPROVAL_PENDING`
+- `DELEGATION_DENIED`
+- `ACTION_UNAVAILABLE`
+
+The captured enum contains 21 codes. You can check it with:
+
+```sh
+jq -r '.components.schemas.ExecuteErrorResponse.properties.error.properties.code.enum[]' \
+  testdata/captured/raw/openapi.json
+```
+
+Keeping this list in sync with the client documentation would make it easier for
+consumers to distinguish errors that need a new connection, approval, or a
+different action from transient failures.
+
+## A small documentation check
+
+The public MCP repository already has `scripts/sync-tools.mjs` for generating
+`TOOLS.md` from the manifest. A `--check` mode could render in memory and fail CI
+when the committed document is out of date. I haven't tested that against the
+upstream `TOOLS.md` here.
+
+These are schema and documentation observations, not confirmed runtime bugs. I
+have not opened an upstream issue or PR.
